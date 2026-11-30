@@ -6,7 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useStore } from './store';
 import type { Job } from './models';
-import { calculate, euro, packages, positionPriceLabel } from './services/calculation';
+import { calculate, euro, manualBaseForUnit, packages, positionPriceLabel } from './services/calculation';
 import { Field } from './components/UI';
 import { FieldHeader } from './components/FieldHeader';
 import { Drawing } from './components/Drawing';
@@ -33,7 +33,7 @@ function PriceCorrection({job}:{job:Job}){
  <form className="correction-form" onSubmit={e=>{e.preventDefault();save();}}><main className="correction-workspace">
  <section className="correction-elements"><h2>Cene elemenata</h2><p className="price-mode-note">Ručna cena je po komadu. Prazno polje vraća automatski obračun.</p>
  {draft.positions.map((p,i)=><article className="correction-element" key={p.id}><span className="price-sketch"><Drawing position={p} compact/></span><div><strong>{p.name}</strong><small>{Math.round(p.width)} × {Math.round(p.height)} mm · {p.quantity} kom.</small><span>Stavka ukupno: {positionPriceLabel(c.positions[i],p)}</span></div>
- <Field label={`Cena po komadu ${i+1} (€)`}><ElementPriceInput aria-label={`Ručna cena ${i+1}`} manualPrice={p.manualPrice} allocationUnit={c.positions[i].allocationUnit} automaticUnit={c.positions[i].calculated} onChange={manualPrice=>patch({positions:draft.positions.map(d=>d.id===p.id?{...d,manualPrice}:d)})}/></Field></article>)}
+ <Field label={`Cena po komadu ${i+1} (€)`}><ElementPriceInput aria-label={`Ručna cena ${i+1}`} manualPrice={p.manualPrice} allocationUnit={c.positions[i].allocationUnit} automaticUnit={c.positions[i].calculated} toBase={finalUnit=>manualBaseForUnit(draft,p,settings,finalUnit)} onChange={manualPrice=>patch({positions:draft.positions.map(d=>d.id===p.id?{...d,manualPrice}:d)})}/></Field></article>)}
  </section>
  <div className="correction-settings"><section className="correction-card"><h2>Brza korekcija</h2><p className="price-mode-note">{taxHint}</p>
  <fieldset disabled={manual} className="quick-adjustments"><div className="adjustment-row"><Field label="Popust"><NumberInput clearToZero aria-label="Popust" inputMode="decimal" step="0.01" min={0} max={draft.discountMode==='amount'?1e8:100} value={draft.discount} onChange={e=>patch({discount:+e.target.value})}/></Field><Field label="Vrsta popusta"><select value={draft.discountMode??'percent'} onChange={e=>patch({discountMode:e.target.value as 'percent'|'amount',discount:0})}><option value="percent">%</option><option value="amount">€</option></select></Field></div>

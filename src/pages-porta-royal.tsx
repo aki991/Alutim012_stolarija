@@ -18,10 +18,11 @@ import { isActiveJob, type Job, type Opening, type Position } from './models';
 import { MissingJob } from './pages-editor';
 import { catalogChoicePath } from './pages-lists';
 import { isPortaDimension, portaCatalogPath, portaConfiguration, portaDefaultSelection, portaFills, portaGlazing, portaHandles, portaHinges, portaLocks, portaMaxDimension, portaOptions, portaPositionName, portaRoyalCatalog, portaRoyalGroups, portaRoyalSeries, portaRoyalTypes, portaSeriesById, portaSliding, portaStartingSize, portaTechnical, portaVariant, portaVariantCount, type PortaRoyalConfig, type PortaSelection } from './porta-royal';
-import { positionCost, positionCostInJob, positionPriceLabel, validatePosition } from './services/calculation';
+import { manualBaseForUnit, positionCost, positionCostInJob, positionPriceLabel, validatePosition } from './services/calculation';
 import { useNavigation } from './navigation';
 import { canEditPrices, jobFromSettings, useStore, workspaceDraft, withPositionPrice } from './store';
 import { useOfflineWork } from './team-session';
+import { ElementNameField } from './components/ElementName';
 import './porta-royal.css';
 
 const searchText=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
@@ -197,6 +198,7 @@ function PortaMeasurements({initial,jobId,customer,back,editing,showPrices,draft
   {initial.measurementPending&&<p className="field-message">Model je izabran u salonu. Unesite izmerenu širinu, visinu i debljinu zida pa sačuvajte vrata.</p>}
   <PortaWorkspace onDimensionSelect={axis=>setEditingDimension(positionDimensions(p).find(d=>d.id===axis)!)} selection={config} size={p} ral={config.ral} onDimension={(key,value)=>patch(withDoor({...p,[key]:value},config))}>
     {!editing&&<p className="porta-size-hint">Početne mere otvora su približne.</p>}
+    <ElementNameField position={p} onChange={next=>patch({...p,...next})} className="porta-card element-name-control"/>
     <div className="porta-card">
      <div className="field-options-grid">
       <Field label="Debljina zida (mm)" hint={`Raspon štoka ${spec.wall}`}><input type="number" inputMode="numeric" min={1} max={2000} value={config.wall??''} onChange={event=>setConfig({wall:event.target.value?Math.max(0,Math.min(2000,+event.target.value)):undefined})}/></Field>
@@ -231,7 +233,7 @@ function PortaMeasurements({initial,jobId,customer,back,editing,showPrices,draft
       <label><input type="checkbox" checked={p.removal} onChange={event=>patch({...p,removal:event.target.checked})}/>Demontaža</label>
      </div>
      <Field label="Napomena"><textarea rows={2} maxLength={2000} value={p.notes} onChange={event=>patch({...p,notes:event.target.value})}/></Field>
-     {showPrices&&editPrices&&<Field label="Ručna cena po komadu (€)"><ElementPriceInput manualPrice={p.manualPrice} allocationUnit={price.allocationUnit} automaticUnit={price.calculated} onChange={manualPrice=>patch({...p,manualPrice})}/></Field>}
+     {showPrices&&editPrices&&<Field label="Ručna cena po komadu (€)"><ElementPriceInput manualPrice={p.manualPrice} allocationUnit={price.allocationUnit} automaticUnit={price.calculated} toBase={parentJob?finalUnit=>manualBaseForUnit(parentJob,priced,settings,finalUnit):undefined} onChange={manualPrice=>patch({...p,manualPrice})}/></Field>}
     </details>
     {errors.length>0&&<p className="field-error" role="status">{errors[0]}</p>}
     {draftError&&<p className="field-error" role="alert">Nacrt nije sačuvan na uređaju. Sačuvajte vrata u poslu.</p>}

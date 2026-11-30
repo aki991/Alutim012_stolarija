@@ -320,8 +320,13 @@
 .choice-control>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .choice-control button{min-width:0;min-height:48px;padding:9px 7px;border:1px solid #d8dadd;border-radius:9px;background:#fff;color:#1d1d1d;font:700 20px AluNarrow,Arial,sans-serif;cursor:pointer}
 .choice-control button.selected{border-color:#b00015;background:#b00015;color:#fff}
+.add-field-control button{display:flex;align-items:center;justify-content:center;gap:6px}
+.add-field-dialog>.field select{width:100%;min-height:50px;font-size:18px}
 .equal-fields-control button:active{border-color:#b00015;background:#fbeaec}
 .choice-control p{margin:8px 0 0;font-size:16px;color:#53636c}
+.choice-control h3{margin:10px 0 6px;font:400 17px AluNarrow,Arial,sans-serif;color:#33434b}
+.choice-control h2+h3{margin-top:4px}
+.custom-settings>.choice-control{margin-bottom:16px}
 .porta-bottom-preview{height:180px;margin-top:12px}
 .drawing-dimension.interactive{cursor:pointer}
 .drawing-dimension.interactive g:focus{outline:none}
@@ -333,7 +338,7 @@
 .dimension-dialog .modal-footer{margin-top:14px}
 @media(max-width:600px){.measurement-canvas:has(.position-dimensions){min-height:485px}.field-drawing:has(.position-dimensions),.field-drawing:has(.position-dimensions)>svg{min-height:420px;max-height:none;height:420px;flex:none}}
 .custom-settings>.door-bottom-control{margin-bottom:16px}
-@media(min-width:601px) and (max-width:999px){.measurement-controls{grid-template-areas:'dimensions dimensions' 'layout layout' 'wings material' 'opening opening' 'main-leaf main-leaf' 'equal-fields equal-fields' 'door-bottom door-bottom' 'equipment equipment' 'extras extras'}.measurement-controls>.door-bottom-control{grid-area:door-bottom}.measurement-controls>.main-leaf-control{grid-area:main-leaf}.measurement-controls>.equal-fields-control{grid-area:equal-fields}}
+@media(min-width:601px) and (max-width:999px){.measurement-controls{grid-template-areas:'name name' 'dimensions dimensions' 'layout layout' 'wings material' 'opening opening' 'main-leaf main-leaf' 'view-opening view-opening' 'add-field add-field' 'equal-fields equal-fields' 'door-bottom door-bottom' 'equipment equipment' 'extras extras'}.measurement-controls>.door-bottom-control{grid-area:door-bottom}.measurement-controls>.main-leaf-control{grid-area:main-leaf}.measurement-controls>.equal-fields-control{grid-area:equal-fields}.measurement-controls>.add-field-control{grid-area:add-field}.measurement-controls>.view-opening-control{grid-area:view-opening}.measurement-controls>.element-name-control{grid-area:name}}
 
 .pricing-search{display:flex;align-items:center;gap:8px;margin-bottom:16px;min-width:0}
 .pricing-search .jobs-search{flex:1;max-width:none;min-width:0}
@@ -353,3 +358,8 @@
 .job-assignment-info p{margin:10px 0 0;font-size:16px;color:#52646d}
 .job-origin-compact{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:15px;color:#53636c;overflow-wrap:anywhere}
 @media(max-width:600px){.job-assignment-info dl{grid-template-columns:1fr}.job-assignment-info dd{margin-top:1px}}
+
+.element-name-control{width:100%;grid-column:1/-1}
+.element-name-control .field{margin:0}
+.element-name-control input,.custom-element-name input,.rename-element-dialog input{width:100%;min-height:48px;font-size:19px}
+.custom-element-name{margin-bottom:12px}

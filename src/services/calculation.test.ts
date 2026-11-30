@@ -31,8 +31,10 @@ describe('Demonstraciona kalkulacija',()=>{
   j.positions.push(auto);
   const settings={...defaults,prices:{...defaults.prices,marginPercent:20}};
   const result=calculate(j,settings);
-  expect(result.positions[0].unit).toBe(106.67);
-  expect(result.positions[1].unit).toBeCloseTo(527.565);
+  // Transport of 20 € follows each element's share of the price.
+  const autoBase=positionCost(auto,settings).total,share=(base:number)=>20*base/(100+autoBase);
+  expect(result.positions[0].unit).toBeCloseTo(100+share(100),2);
+  expect(result.positions[1].unit).toBeCloseTo((autoBase+share(autoBase))/2,2);
   expect(result.positions[1].lines.find(line=>line.name==='Marža')?.amount).toBe(86.82);
   expect(result.net).toBeCloseTo(1161.8);
   expect(result.total).toBeCloseTo(1394.16);

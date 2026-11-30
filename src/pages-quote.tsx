@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, FileText, Share2 } from 'lucide-react';
 import { assignedMeasurement, canEditJob, canEditPrices, useStore } from './store';
-import { calculate, euro, validatePosition, jobReviewLabel, positionReviewLabel, positionPriceLabel } from './services/calculation';
+import { calculate, euro, manualBaseForUnit, validatePosition, jobReviewLabel, positionReviewLabel, positionPriceLabel } from './services/calculation';
 import type { Position } from './models';
 import { openingBoxHeight } from './shutters';
 import { portaDecorName, portaRoyalTypes } from './porta-royal';
@@ -26,7 +26,8 @@ function ShareAppIcons(){
 
 const unitPriceFormat = new Intl.NumberFormat('sr-Latn-RS', {useGrouping:false, minimumFractionDigits:2, maximumFractionDigits:6});
 
-function QuotePositionPrice({position, price, onChange}: {
+function QuotePositionPrice({position, price, onChange, toBase}: {
+ toBase:(finalUnit:number)=>number;
  position:Position;
  price:ReturnType<typeof calculate>['positions'][number];
  onChange:(price:number|null)=>void;
@@ -45,7 +46,7 @@ function QuotePositionPrice({position, price, onChange}: {
       setDraft(value);
       if(!/^\d+(?:[.,]\d{0,6})?$/.test(value))return;
       const amount=Number(value.replace(',','.'));
-      if(amount<=1e8&&amount>=price.allocationUnit)onChange(amount-price.allocationUnit);
+      if(amount<=1e8&&amount>=0)onChange(toBase(amount));
      }}/>
     <span aria-hidden="true">€/kom.</span>
    </label>
@@ -119,7 +120,7 @@ export function Quote(){
  <main className={showPrices?"price-workspace":"price-workspace without-prices"}><div className="price-content"><section className="price-lines" aria-label={showPrices?"Pregled cene":"Pregled elemenata"}><div className="price-line-head"><span>Element</span><span>Kom.</span>{showPrices&&<span>Cena</span>}</div>
  {job.positions.map((p,i)=>{
   const element=<><span className="price-sketch"><Drawing position={p} compact/></span><span><strong>{p.name}</strong><small>{fmt(p.width)} × {fmt(p.height+openingBoxHeight(p))} mm · {p.portaRoyal?`Tip ${portaRoyalTypes[p.portaRoyal.type]} · ${portaDecorName(p.portaRoyal)}`:p.material}</small>{doorBottomLabel(p)&&<small>{doorBottomLabel(p)}</small>}</span></>;
-  return <article className="price-line" key={p.id}>{editable?<Link className="price-element" to={`/posao/${job.id}/element/${p.id}`}>{element}</Link>:<div className="price-element">{element}</div>}<span>{p.quantity}</span>{showPrices&&(editPrices?<QuotePositionPrice position={p} price={result.positions[i]} onChange={manualPrice=>updatePosition(job.id,p.id,{manualPrice})}/>:
+  return <article className="price-line" key={p.id}>{editable?<Link className="price-element" to={`/posao/${job.id}/element/${p.id}`}>{element}</Link>:<div className="price-element">{element}</div>}<span>{p.quantity}</span>{showPrices&&(editPrices?<QuotePositionPrice position={p} price={result.positions[i]} toBase={finalUnit=>manualBaseForUnit(job,p,settings,finalUnit)} onChange={manualPrice=>updatePosition(job.id,p.id,{manualPrice})}/>:
   <strong className="quote-position-price">{positionPriceLabel(result.positions[i],p)}</strong>)}</article>;})}
  {!job.positions.length&&<p className="field-empty-text">{editable?'Dodajte element u posao da biste pripremili ponudu.':'Nema sačuvanih elemenata.'}</p>}
  </section>

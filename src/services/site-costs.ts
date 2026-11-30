@@ -8,11 +8,13 @@ export function isSiteCosts(value:unknown):value is SiteCosts{
  return Object.entries(value).every(([key,amount])=>['installation','travel'].includes(key)&&typeof amount==='number'&&Number.isFinite(amount)&&amount>=0&&amount<=1e8);
 }
 
-/** Equal shares per piece, with any remaining cents assigned in stable element order. */
-export function spreadSiteCosts(cents:number,quantities:number[]){
- const counts=quantities.map(q=>Number.isInteger(q)&&q>0&&q<=100?q:0),count=counts.reduce((a,b)=>a+b,0);
- let remainder=count?cents%count:0;
- const perPiece=count?Math.floor(cents/count):0;
- const shares=counts.map(q=>{const extra=Math.min(remainder,q);remainder-=extra;return perPiece*q+extra;});
- return {shares,unallocated:count?0:cents};
+/**
+ * Share an amount in proportion to each weight. Shares are exact, not rounded to cents, so an element's
+ * price changes smoothly with its own weight and a typed final price can always be matched exactly.
+ * Site costs use each element's price as its weight, so a 500 € element carries five times the cost of a 100 € one.
+ */
+export function spreadSiteCosts(amount:number,weights:number[]){
+ const valid=weights.map(w=>Number.isFinite(w)&&w>0?w:0),total=valid.reduce((a,b)=>a+b,0);
+ if(!total)return {shares:valid.map(()=>0),unallocated:amount};
+ return {shares:valid.map(w=>amount*w/total),unallocated:0};
 }

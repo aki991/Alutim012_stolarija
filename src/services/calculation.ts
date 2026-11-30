@@ -98,17 +98,27 @@ export function positionCost(p:Position,s:Settings,tier:Package='Standard',fixed
  return {area,perimeter,lines,calculated,unit,total:unit*p.quantity,requiresReview};
 }
 export function jobTax(job:Job,s:Settings){return {vat:job.vat??s.vat,vatMode:job.vatMode??s.vatMode};}
+const siteCentsOf=(job:Job)=>Math.round(siteTravel(job)*100)+Math.round((job.siteCosts?.installation??0)*100);
+const validQuantity=(q:number)=>Number.isInteger(q)&&q>0&&q<=100;
+
+/** Installation and travel follow each element's share of the price; without any prices they fall back to equal shares per piece. */
+function siteCostShares(cents:number,bases:{total:number}[],quantities:number[]){
+ const byPrice=spreadSiteCosts(cents,bases.map((base,i)=>validQuantity(quantities[i])?base.total:0));
+ return byPrice.unallocated?spreadSiteCosts(cents,quantities.map(q=>validQuantity(q)?q:0)):byPrice;
+}
+
 export function calculate(job:Job,s:Settings) {
- const siteCents=Math.round(siteTravel(job)*100)+Math.round((job.siteCosts?.installation??0)*100);
- const distribution=spreadSiteCosts(siteCents,job.positions.map(p=>p.quantity));
+ const siteCents=siteCentsOf(job);
+ const bases=job.positions.map(p=>positionCost(p,s,job.package,hasInstallationTotal(job)));
+ const distribution=siteCostShares(siteCents,bases,job.positions.map(p=>p.quantity));
  const positions=job.positions.map((p,index)=>{
-  const base=positionCost(p,s,job.package,hasInstallationTotal(job)),share=distribution.shares[index]/100;
+  const base=bases[index],share=distribution.shares[index]/100;
   const allocationUnit=p.quantity>0?share/p.quantity:0;
   return {...base,unit:base.unit+allocationUnit,calculated:base.calculated+allocationUnit,
-   total:(Math.round(base.total*100)+distribution.shares[index])/100,allocationUnit,
+   total:Math.round(base.total*100+distribution.shares[index])/100,allocationUnit,
    lines:share?[...base.lines,{name:'Uključeni troškovi posla',basis:`${p.quantity} ${p.quantity===1?'komad':'komada'}`,amount:allocationUnit}]:base.lines};
  });
- const elements=positions.reduce((sum,p)=>sum+Math.round(p.total*100),0)/100,services=(Math.round(job.extraCost*100)+distribution.unallocated)/100;
+ const elements=positions.reduce((sum,p)=>sum+Math.round(p.total*100),0)/100,services=(Math.round(job.extraCost*100)+Math.round(distribution.unallocated))/100;
  const subtotal=(Math.round(elements*100)+Math.round(services*100))/100,manual=job.manualTotal!=null;
  // Discounts apply to the original subtotal; increases apply after the discount.
  // A manual total is the final payable amount, including tax when applicable.
@@ -120,6 +130,28 @@ export function calculate(job:Job,s:Settings) {
  const tax=vatMode==='none'?0:manual?job.manualTotal!-net:vatMode==='inclusive'?after-net:net*vat/100;
  return {positions,elements,services,subtotal,discount,surcharge,net,tax,total:manual?job.manualTotal!:net+tax,manual,vat,vatMode,hasUnpriced:!manual&&positions.some(p=>p.requiresReview)};
 }
+/**
+ * Manual base price per piece that shows as `finalUnit` once the job's installation and travel are added.
+ * The cost share grows with the price itself, so the base is found by bisection on the same share rule.
+ */
+export function manualBaseForUnit(job:Job,p:Position,s:Settings,finalUnit:number){
+ const cents=siteCentsOf(job);
+ if(!cents||!validQuantity(p.quantity))return finalUnit;
+ const positions=[...job.positions];
+ let index=positions.findIndex(position=>position.id===p.id);
+ if(index<0){positions.push(p);index=positions.length-1;}else positions[index]=p;
+ const bases:{total:number}[]=positions.map(position=>positionCost(position,s,job.package,hasInstallationTotal(job)));
+ const quantities=positions.map(position=>position.quantity);
+ const unitAt=(manual:number)=>{
+  const weights=[...bases];weights[index]={total:manual*p.quantity};
+  return manual+siteCostShares(cents,weights,quantities).shares[index]/100/p.quantity;
+ };
+ if(unitAt(0)>=finalUnit)return 0;
+ let low=0,high=finalUnit;
+ for(let step=0;step<60;step++){const middle=(low+high)/2;if(unitAt(middle)<=finalUnit)low=middle;else high=middle;}
+ return Math.abs(unitAt(high)-finalUnit)<Math.abs(unitAt(low)-finalUnit)?high:low;
+}
+
 export function positionCostInJob(job:Job,p:Position,s:Settings){
  const index=job.positions.findIndex(position=>position.id===p.id),positions=[...job.positions];
  if(index<0)positions.push(p);else positions[index]=p;
@@ -127,6 +159,7 @@ export function positionCostInJob(job:Job,p:Position,s:Settings){
 }
 export function validatePosition(p:Position):string[] {
  const errors:string[]=validateAccessories(p);
+ if(typeof p.name!=='string'||!p.name.trim())errors.push('Unesite naziv elementa.');
  if(p.doorBottom!==undefined&&!['alu24','frame','none'].includes(p.doorBottom))errors.push('Izaberite ALU prag 24 mm, ram u krug ili bez praga.');
  if(p.portaRoyal){
   if(!isPortaRoyalConfig(p.portaRoyal))errors.push('Proverite seriju, dekor, tip i opremu sobnih vrata.');

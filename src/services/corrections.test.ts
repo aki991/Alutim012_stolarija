@@ -3,6 +3,7 @@ import { calculate, defaults } from './calculation';
 import { parseBackup } from './storage';
 import { makePosition } from '../catalog';
 import type { Job } from '../models';
+import { customerPriceFactor } from './documents';
 const job=():Job=>({id:'TEST',customer:{name:'Kupac',phone:'',email:'',address:'',building:''},date:'',technician:'',notes:'',status:'U izradi',positions:[{...makePosition(),manualPrice:100,quantity:2}],package:'Standard',discount:0,transport:20,extraWork:'',extraCost:0,validity:'',delivery:'',payment:'',updated:''});
 describe('Korekcije i kompatibilnost poslova',()=>{
  it('popust pa uvećanje, zatim jedan PDV',()=>{const c=calculate({...job(),discount:10,surcharge:20},defaults);expect(c.discount).toBe(22);expect(c.surcharge).toBeCloseTo(39.6);expect(c.net).toBeCloseTo(237.6);expect(c.total).toBeCloseTo(285.12);});
@@ -14,4 +15,13 @@ describe('Korekcije i kompatibilnost poslova',()=>{
  it('promena statusa ne menja obračun',()=>expect(calculate({...job(),status:'Prihvaćeno'},defaults)).toEqual(calculate(job(),defaults)));
  it('stari i novi statusi, prazni opcioni podaci i korekcije prolaze kopiju',()=>{for(const status of ['U izradi','Ponuda','Čeka proveru','Prihvaćeno','Odbijeno','Završeno'] as const){const j={...job(),status,discount:150,discountMode:'amount' as const,surcharge:5,manualTotal:123,vatMode:'none' as const};expect(parseBackup({jobs:[j],settings:defaults}).jobs[0]).toMatchObject({...j,status:status==='Čeka proveru'?'Ponuda':status});}});
  it('ne prihvata nevalidne nove korekcije',()=>{for(const patch of [{manualTotal:-1},{surcharge:NaN},{vat:101},{vatMode:'bad'},{discountMode:'bad'},{surchargeMode:'bad'}])expect(()=>parseBackup({jobs:[{...job(),...patch}],settings:defaults})).toThrow();});
+ it('ponuda za kupca uključuje uvećanje u cene stavki, a zbir ostaje isti',()=>{
+  for(const patch of [{discount:10,surcharge:20},{discount:30,discountMode:'amount' as const,surcharge:10,surchargeMode:'amount' as const},{discount:0,surcharge:15}]){
+   const j={...job(),...patch},c=calculate(j,defaults),f=customerPriceFactor(j,c);
+   const shownDiscount=j.discountMode==='amount'?c.discount:c.discount*f;
+   expect(c.subtotal*f-shownDiscount).toBeCloseTo(c.subtotal-c.discount+c.surcharge);
+  }
+  expect(customerPriceFactor({...job(),manualTotal:100,surcharge:20},calculate({...job(),manualTotal:100,surcharge:20},defaults))).toBe(1);
+  expect(customerPriceFactor(job(),calculate(job(),defaults))).toBe(1);
+ });
 });

@@ -7,12 +7,12 @@ import { fmt } from './custom/geometry';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ElementCutList } from './custom/ElementCutList';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Expand, Minus, MoreVertical, Pencil, Plus, RotateCcw, Settings2, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, Copy, Expand, Minus, MoreVertical, Pencil, PencilLine, Plus, RotateCcw, Settings2, Trash2, UserRound, X } from 'lucide-react';
 import { canEditJob, canEditPrices, hasPositionPriceCorrection, assignedMeasurement, awaitingMeasurements, useStore, workspaceDraft, withPositionPrice } from './store';
 import { useOfflineWork } from './team-session';
 import type { Opening, Position } from './models';
 import { uid } from './catalog';
-import { calculate, euro, positionCostInJob, validatePosition, positionPriceLabel, jobReviewLabel } from './services/calculation';
+import { calculate, euro, manualBaseForUnit, positionCostInJob, validatePosition, positionPriceLabel, jobReviewLabel } from './services/calculation';
 import { formatMeasurementDate, scheduledMeasurementDate, useBelgradeToday } from './services/measurement-schedule';
 import { fieldTypes, makeFieldPosition, selectableFieldTypes, typeOfPosition } from './field-types';
 import { Empty, Modal, Saved } from './components/UI';
@@ -20,6 +20,10 @@ import { centralWidth } from './fixed-panels';
 import { CombinationControls } from './components/CombinationControls';
 import { MainLeafControl } from './components/MainLeafControl';
 import { EqualFieldsControl } from './components/EqualFieldsControl';
+import { AddFieldControl } from './components/AddFieldControl';
+import { ViewOpeningControl } from './components/ViewOpeningControl';
+import { ElementNameField, RenameElementDialog } from './components/ElementName';
+import { elementView, viewLabels } from './view-orientation';
 import { doubleDoorLeaves } from './combination';
 import { FixedPanelPicker } from './components/FixedPanelPicker';
 import { Drawing } from './components/Drawing';
@@ -58,7 +62,7 @@ export function Editor(){
  const {state:locationState}=useLocation();
  const {offline}=useOfflineWork();
  const today=useBelgradeToday();
- const [dataOpen,setDataOpen]=useState(false),[deleting,setDeleting]=useState<Position|null>(null);
+ const [dataOpen,setDataOpen]=useState(false),[deleting,setDeleting]=useState<Position|null>(null),[renaming,setRenaming]=useState<Position|null>(null);
  if(!job)return <MissingJob/>;
  const editable=canEditJob(state,job),waiting=awaitingMeasurements(state,job);
  const assigned=assignedMeasurement(state,job);
@@ -96,6 +100,7 @@ export function Editor(){
     <span className="line-quantity">{p.quantity}<small> kom.</small></span>
     {settings.showPrices!==false&&<strong className="line-price">{positionPriceLabel(total.positions[i],p)}</strong>}
     {editable&&<div className="line-tools"><Link to={`/posao/${job.id}/element/${p.id}`} className="field-icon-button" aria-label={`Izmeni element ${i+1}`}><Pencil/></Link><details className="line-menu"><summary className="field-icon-button" aria-label={`Meni elementa ${i+1}`}><MoreVertical/></summary><div>
+      <button onClick={e=>{setRenaming(p);e.currentTarget.closest('details')?.removeAttribute('open');}}><PencilLine/>Promeni naziv</button>
       <button onClick={e=>{duplicate(p);e.currentTarget.closest('details')?.removeAttribute('open');}}><Copy/>Dupliraj</button>
       <button disabled={i===0} onClick={e=>{move(i,-1);e.currentTarget.closest('details')?.removeAttribute('open');}}><ArrowUp/>Pomeri gore</button>
       <button disabled={i===job.positions.length-1} onClick={e=>{move(i,1);e.currentTarget.closest('details')?.removeAttribute('open');}}><ArrowDown/>Pomeri dole</button>
@@ -107,10 +112,12 @@ export function Editor(){
  </main>
  {!waiting&&<footer className="field-bottom-actions job-quick-actions">{editable&&<Link className="field-button field-button-red" to={`/posao/${job.id}/dodaj`}><Plus/>Dodaj element</Link>}{settings.showPrices!==false&&editPrices&&<Link className="field-button field-button-light" to={`/posao/${job.id}/korekcija`}><Settings2/>Korekcija cene</Link>}<Link className="field-button field-button-yellow summary-more-offer" to={`/posao/${job.id}/ponuda`}>{!editable?"Pogledaj ponudu":settings.showPrices===false?"Pregledaj i podeli dokument":"Pogledaj cenu i podeli dokument"} <ArrowRight size={18}/></Link></footer>}
  {dataOpen&&<JobForm job={job} measurementDate={measurementDate} readOnly={!editable} statusLocked={statusLocked} onClose={()=>setDataOpen(false)} onSave={(j,baseline)=>{updateJob(job.id,j,baseline);setDataOpen(false);}}/>}
+ {renaming&&<RenameElementDialog position={renaming} onClose={()=>setRenaming(null)} onSave={name=>{const current=useStore.getState().jobs.find(j=>j.id===job.id);if(current)updateJob(job.id,{positions:current.positions.map(position=>position.id===renaming.id?{...position,name}:position)});setRenaming(null);}}/>}
  {deleting&&<Modal title="Obriši element?" onClose={()=>setDeleting(null)}><p>{deleting.name}</p><div className="modal-footer"><button className="field-button field-button-light" onClick={()=>setDeleting(null)}>Otkaži</button><button className="field-button field-button-red" onClick={()=>{updateJob(job.id,{positions:job.positions.filter(p=>p.id!==deleting.id)});setDeleting(null);}}>Obriši element</button></div></Modal>}
  </div>;
 }
 
+const wingNames=['Jedno','Dva','Tri','Četiri','Pet','Šest'];
 export function ElementEditor(){
  const {id,type,positionId}=useParams(),[params]=useSearchParams(),navigate=useNavigate(),location=useLocation();
  const {jobs,settings,updateJob}=useStore(),job=jobs.find(j=>j.id===id),original=job?.positions.find(p=>p.id===positionId);
@@ -167,17 +174,19 @@ export function ElementEditor(){
   }
   navigate(`/posao/${job.id}`);
  };
- const drawing=<><div className="field-canvas-toolbar"><span>{modelLayout?.cornerAfter?'Razvijeni pogled':chosen===null?'Pogled iznutra':`Izabrano krilo ${chosen+1}`}</span><div><button className="field-icon-button" aria-label="Resetuj prikaz" onClick={()=>setZoom(1)}><RotateCcw/></button><button className="field-icon-button" aria-label="Proširi prikaz" onClick={()=>setExpanded(true)}><Expand/></button></div></div><div className="field-drawing"><Drawing position={p} selected={chosen??-1} onSelect={combination||modelLayout?undefined:setChosen} onDimensionSelect={setEditingDimension} zoom={zoom}/></div></>;
+ const drawing=<><div className="field-canvas-toolbar"><span>{modelLayout?.cornerAfter?'Razvijeni pogled':chosen===null?viewLabels[elementView(p)]:`Izabrano krilo ${chosen+1}`}</span><div><button className="field-icon-button" aria-label="Resetuj prikaz" onClick={()=>setZoom(1)}><RotateCcw/></button><button className="field-icon-button" aria-label="Proširi prikaz" onClick={()=>setExpanded(true)}><Expand/></button></div></div><div className="field-drawing"><Drawing position={p} selected={chosen??-1} onSelect={combination||modelLayout?undefined:setChosen} onDimensionSelect={setEditingDimension} zoom={zoom}/></div></>;
  return <div className="field-page measuring-page"><FieldHeader title={`${original?'Izmeni element':modelLayout?p.name:fieldTypes.find(t=>t.id===mode)?.label||'Element'} — ${job.customer.name}`} back={original?`/posao/${job.id}`:location.state?.catalogReturn??`/posao/${job.id}/${model?'modeli':'dodaj'}`}/>
  <main className="measurement-workspace"><section className="measurement-canvas">{drawing}<p className="field-sketch-note">{hasDrawingDimensions(p)?'Kliknite kotu za izmenu mere · Terenska skica':'Terenska skica · potrebna tehnička provera'}</p></section>
- <section className="measurement-controls" aria-label="Podešavanja elementa">{combination?<CombinationControls position={p} combination={combination} onChange={patch}/>:<>
+ <section className="measurement-controls" aria-label="Podešavanja elementa"><ElementNameField position={p} onChange={patch}/>{combination?<CombinationControls position={p} combination={combination} onChange={patch}/>:<>
  <DimensionControls size={measured} min={{width:200,height:200+boxInHeight}} max={{width:dimensionLimit('width'),height:dimensionLimit('height')}} heightLabel={heightLabel} onChange={dimension}/>
  {standaloneShutter&&<ShutterControls position={p} config={standaloneShutter} onChange={shutterConfig=>patch({shutterConfig})}/>}
  {modelLayout?<ModelLayoutControls dimensionsOnDrawing={hasDrawingDimensions(p)} layout={modelLayout} width={p.width} height={p.height} onChange={modelLayout=>patch({modelLayout})}/>:<>
  {(mode==='prozor'||isDoor)&&<button className="field-options-button fixed-panel-trigger" onClick={()=>setLayout(true)}><Settings2/>Raspored fiksnih polja<ChevronRight/></button>}
- {!special&&<section className="visual-control"><h2>Broj krila</h2><div className="wing-count-options" role="group" aria-label="Broj krila">{(isDoor?[1,2]:p.segments.length===4?[1,2,3,4]:[1,2,3]).map(n=><button key={n} className={p.segments.length===n?'selected':''} aria-pressed={p.segments.length===n} aria-label={n===1?'Jedno krilo':n===2?'Dva krila':n===3?'Tri krila':'Četiri krila'} onClick={()=>count(n)}><ElementGlyph type="prozor" wings={n}/><span>{n===1?'Jedno':n===2?'Dva':n===3?'Tri':'Četiri'}</span></button>)}</div></section>}
+ {!special&&<section className="visual-control"><h2>Broj krila</h2><div className="wing-count-options" role="group" aria-label="Broj krila">{(isDoor?[1,2]:Array.from({length:Math.max(3,p.segments.length)},(_,i)=>i+1)).map(n=><button key={n} className={p.segments.length===n?'selected':''} aria-pressed={p.segments.length===n} aria-label={`${wingNames[n-1]} ${n===1?'krilo':'krila'}`} onClick={()=>count(n)}><ElementGlyph type="prozor" wings={n}/><span>{wingNames[n-1]}</span></button>)}</div></section>}
  {!special&&<section className="visual-control"><div className="opening-heading"><h2>Otvaranje</h2>{chosen!==null&&<button className="field-text-button" onClick={()=>setChosen(null)}>Sva krila</button>}</div><div className="opening-options" role="group" aria-label="Otvaranje">{openingChoices.map(([value,label])=><button key={value} className={activeOpening===value?'selected':''} aria-pressed={activeOpening===value} onClick={()=>opening(value)}><ElementGlyph type={value==='Fiksno'?'fiksni':isSliding?'klizni':'prozor'} wings={value==='pair'?2:1} opening={value==='pair'?undefined:value}/><span>{label}</span></button>)}</div></section>}
  {isDoor&&doubleDoorLeaves(p)&&<MainLeafControl position={p} onChange={patch} select={false}/>}</>}</>}
+ <ViewOpeningControl position={p} onChange={patch}/>
+ <AddFieldControl position={p} onApply={next=>{persist(next);setChosen(null);setMessage('');}}/>
  <EqualFieldsControl position={p} onChange={next=>{patch(next);setMessage('');}}/>
  <section className="visual-control material-control"><h2>Materijal</h2><div role="group" aria-label="Materijal">{(['PVC','ALU'] as const).map(material=><button key={material} aria-pressed={p.material===material} className={p.material===material?'selected':''} onClick={()=>patch({material,profile:material==='PVC'?'PVC 70 mm':'ALU termo profil'})}>{material}</button>)}</div></section>
  <DoorBottomControls position={p} onChange={patch}/>
@@ -188,7 +197,7 @@ export function ElementEditor(){
  </section></main>
  <footer className="measurement-footer">{settings.showPrices!==false&&<div className="measurement-amount"><span>Okvirno · {p.quantity} {p.quantity===1?'komad':'komada'}</span><strong>{errors.length?'—':positionPriceLabel(price,p)}</strong></div>}<button className="field-button field-button-yellow" onClick={save} disabled={errors.length>0}><Check/>{original?'Sačuvaj izmene':'Dodaj u posao'}</button></footer>
  {layout&&<FixedPanelPicker position={p} isDoor={isDoor} onClose={()=>setLayout(false)} onApply={next=>{persist(next);setChosen(null);setMessage('');setLayout(false);}}/>}
- {options&&<PositionOptions position={p} allocationUnit={price.allocationUnit} automaticUnit={price.calculated} onChange={patch} onClose={()=>setOptions(false)}/>}
+ {options&&<PositionOptions position={p} allocationUnit={price.allocationUnit} toBase={finalUnit=>manualBaseForUnit(job,p,settings,finalUnit)} automaticUnit={price.calculated} onChange={patch} onClose={()=>setOptions(false)}/>}
  {expanded&&<Modal title="Prošireni crtež" wide onClose={()=>setExpanded(false)}><div className="expanded-zoom" role="group" aria-label="Uvećanje crteža"><button className="field-icon-button" aria-label="Umanji crtež" disabled={zoom<=.7} onClick={()=>setZoom(Math.max(.7,zoom-.1))}><Minus/></button><button className="field-text-button" onClick={()=>setZoom(1)}>Resetuj prikaz</button><button className="field-icon-button" aria-label="Uvećaj crtež" disabled={zoom>=1.4} onClick={()=>setZoom(Math.min(1.4,zoom+.1))}><Plus/></button></div><div className="field-expanded-drawing"><Drawing position={p} selected={chosen??-1} onSelect={combination?undefined:setChosen} onDimensionSelect={setEditingDimension} zoom={zoom}/></div>{!combination&&!['Vrata','Ulazna vrata','Sobna vrata','Klizni sistemi'].includes(p.category)&&<div className="expanded-measures">{([['width','Širina (mm)'],['height',heightLabel]] as const).map(([key,label])=><label key={key}>{label}<NumberInput aria-label={label} inputMode="numeric" value={measured[key]} onChange={e=>dimension(key,+e.target.value)}/></label>)}</div>}</Modal>}
  {editingDimension&&<DimensionDialog position={p} dimension={editingDimension} onClose={()=>setEditingDimension(null)} onApply={next=>{persist(next);setEditingDimension(null);}}/>}
  </div>;
