@@ -6,6 +6,21 @@ export const accessories=[
  {key:'drip',label:'Okapnica',widthLabel:'Dužina okapnice (mm)',heightLabel:'Dubina okapnice (mm)'},
 ] as const;
 
+/** Rolo is the original mosquito net, so older positions without a type keep the existing "Komarnik" rate. */
+export const mosquitoTypes={
+ roll:{label:'Rolo',rate:'mosquito',minimumArea:1},
+ pleated:{label:'Plise',rate:'mosquitoPleated',minimumArea:1},
+ fixed:{label:'Fiksni',rate:'mosquitoFixed',minimumArea:1},
+ american:{label:'Američki',rate:'mosquitoAmerican',minimumArea:0},
+} as const;
+export type MosquitoType=keyof typeof mosquitoTypes;
+export const isMosquitoType=(value:unknown):value is MosquitoType=>typeof value==='string'&&Object.hasOwn(mosquitoTypes,value);
+export const mosquitoTypeOf=(p:Pick<Position,'mosquitoType'>):MosquitoType=>p.mosquitoType??'roll';
+export const hasMosquito=(p:Pick<Position,'mosquito'|'category'>)=>Boolean(p.mosquito||p.category==='Komarnici');
+export const mosquitoLabel=(p:Pick<Position,'mosquitoType'>)=>`Komarnik ${mosquitoTypes[mosquitoTypeOf(p)].label.toLowerCase()}`;
+/** Shutters are billed at least as 1 m² per piece. */
+export const shutterMinimumArea=1;
+
 export function hasMosquitoMotor(p:Position){
  return Boolean(p.mosquitoMotor&&(p.mosquito||p.category==='Komarnici'));
 }

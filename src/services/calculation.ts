@@ -2,7 +2,7 @@ import { bounds, validateGeometry } from '../custom/geometry';
 import { centralWidth } from '../fixed-panels';
 import { isModelLayout, maxModelDimension, panelHeightOf, weightTotal, type Movement } from '../model-layout';
 import type { Job, Package, Position, Settings } from '../models';
-import { accessorySize, hasMosquitoMotor, validateAccessories } from '../accessories';
+import { accessorySize, hasMosquito, hasMosquitoMotor, mosquitoLabel, mosquitoTypeOf, mosquitoTypes, shutterMinimumArea, validateAccessories } from '../accessories';
 import { openingBoxHeight, shutterMeasures, shutterTypes } from '../shutters';
 import { isPortaDimension, isPortaRoyalConfig, portaSeriesById } from '../porta-royal';
 import { positionMeasures } from './position-measures';
@@ -13,7 +13,7 @@ export const packages: Record<Package,{factor:number;description:string}> = {
  Optimal:{factor:1.12,description:'Pretpostavljeni unapređeni profil • +12% na profil'},
  Premium:{factor:1.28,description:'Pretpostavljeni premium profil • +28% na profil'},
 };
-export const defaults: Settings = {technician:'Aleksandar Marković',vat:20,vatMode:'exclusive',prices:{PVC:110,ALU:175,Dvoslojno:32,Troslojno:52,Sigurnosno:68,hardware:24,secureHardware:42,shutter:48,mosquito:26,sill:16,installation:9,removal:6,transport:35,marginPercent:0,...supplementRates}};
+export const defaults: Settings = {technician:'Aleksandar Marković',vat:20,vatMode:'exclusive',prices:{PVC:110,ALU:175,Dvoslojno:32,Troslojno:52,Sigurnosno:68,hardware:24,secureHardware:42,shutter:48,mosquito:26,sill:16,installation:9,removal:6,transport:35,marginPercent:0,mosquitoPleated:30,mosquitoFixed:17.5,...supplementRates}};
 export const euro = (n:number) => new Intl.NumberFormat('sr-Latn-RS',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
 export const unitEuro = (n:number) => new Intl.NumberFormat('sr-Latn-RS',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:6}).format(n);
 const measure=new Intl.NumberFormat('sr-Latn-RS',{maximumFractionDigits:3});
@@ -32,6 +32,14 @@ export function positionCost(p:Position,s:Settings,tier:Package='Standard',fixed
  const {area,perimeter}=measures,pr=s.prices;
  const shutterRate=(p.shutterConfig&&pr[shutterTypes[p.shutterConfig.type].rate])??pr.shutter;
  const rateOf=(key:SupplementRate)=>pr[key]??supplementRates[key];
+ /** Area priced per m²; shutters and most mosquito nets are billed at least as 1 m² per piece. */
+ const addArea=(name:string,actual:number,minimum:number,rate:number)=>{
+  const billed=Math.max(actual,minimum);
+  lines.push({name,basis:`${actual.toFixed(2)} m²${billed>actual?` (obračun najmanje ${measure.format(minimum)} m²)`:''} × ${rate} €`,amount:billed*rate});
+ };
+ const mosquitoSpec=mosquitoTypes[mosquitoTypeOf(p)];
+ const mosquitoRate=mosquitoSpec.rate==='mosquito'?pr.mosquito:pr[mosquitoSpec.rate]??defaults.prices[mosquitoSpec.rate];
+ const addMosquito=(actual:number)=>{if(mosquitoRate!==undefined)addArea(mosquitoLabel(p),actual,mosquitoSpec.minimumArea,mosquitoRate);};
  const addSupplement=(key:SupplementRate,quantity:number)=>{
   if(quantity<=0)return;
   const [name,unit]=supplementLabels[key],rate=rateOf(key);
@@ -40,10 +48,10 @@ export function positionCost(p:Position,s:Settings,tier:Package='Standard',fixed
  if(p.portaRoyal&&portaRate!==undefined){
   lines.push({name:`Porta Royal ${portaSeriesById(p.portaRoyal.series)!.name}`,basis:`1 kom. × ${euro(portaRate)}`,amount:portaRate});
  } else if (['Roletne','Komarnici','Klupice','Usluge'].includes(p.category)) {
-  const rate=p.category==='Roletne'?shutterRate:p.category==='Komarnici'?pr.mosquito:pr.sill;
-  const basis=p.category==='Klupice'?p.width/1000:area;
   if(p.category==='Usluge')addSupplement('service',1);
-  else lines.push({name:p.category,basis:`${basis.toFixed(2)} ${p.category==='Klupice'?'m':'m²'} × ${rate} €`,amount:basis*rate});
+  else if(p.category==='Komarnici')addMosquito(area);
+  else if(p.category==='Roletne')addArea(p.category,area,shutterMinimumArea,shutterRate);
+  else{const length=p.width/1000;lines.push({name:p.category,basis:`${length.toFixed(2)} m × ${pr.sill} €`,amount:length*pr.sill});}
  } else {
   const selectedProfile=p.profile as keyof typeof profileRateKeys|undefined;
   const profile=selectedProfile?.startsWith(p.material)&&Object.hasOwn(profileRateKeys,selectedProfile)?selectedProfile:p.material==='PVC'?'PVC 70 mm':'ALU termo profil';
@@ -79,9 +87,9 @@ export function positionCost(p:Position,s:Settings,tier:Package='Standard',fixed
  if(p.shutter&&p.category!=='Roletne'){
   const shutter=p.shutterConfig&&shutterMeasures(p,p.shutterConfig);
   const shutterArea=shutter?shutter.width*shutter.totalHeight/1e6:area;
-  lines.push({name:'Roletna',basis:`${shutterArea.toFixed(2)} m² × ${shutterRate} €`,amount:shutterArea*shutterRate});
+  addArea('Roletna',shutterArea,shutterMinimumArea,shutterRate);
  }
- if(p.mosquito){const size=accessorySize(p,'mosquito'),mosquitoArea=size.width*size.height!/1e6;lines.push({name:'Komarnik',basis:`${mosquitoArea.toFixed(2)} m² × ${pr.mosquito} €`,amount:mosquitoArea*pr.mosquito});}
+ if(p.mosquito){const size=accessorySize(p,'mosquito');addMosquito(size.width*size.height!/1e6);}
  if(hasMosquitoMotor(p)&&pr.mosquitoMotor!==undefined)lines.push({name:'Motor za komarnik',basis:`1 kom. × ${pr.mosquitoMotor} €`,amount:pr.mosquitoMotor});
  if(p.sill){const length=accessorySize(p,'sill').width/1000;lines.push({name:'Klupica',basis:`${length.toFixed(2)} m × ${pr.sill} €`,amount:length*pr.sill});}
  if(p.drip&&pr.drip!==undefined){const length=accessorySize(p,'drip').width/1000;lines.push({name:'Okapnica',basis:`${length.toFixed(2)} m × ${pr.drip} €`,amount:length*pr.drip});}
@@ -93,7 +101,7 @@ export function positionCost(p:Position,s:Settings,tier:Package='Standard',fixed
  const marginCents=Math.round(baseCents*marginPercent/100);
  if(marginPercent>0)lines.push({name:'Marža',basis:`${euro(baseCents/100)} × ${measure.format(marginPercent)}%`,amount:marginCents/100});
  const calculated=(baseCents+marginCents)/100;
- const requiresReview=Boolean((p.drip&&pr.drip===undefined||hasMosquitoMotor(p)&&pr.mosquitoMotor===undefined)&&p.manualPrice==null);
+ const requiresReview=Boolean((p.drip&&pr.drip===undefined||hasMosquitoMotor(p)&&pr.mosquitoMotor===undefined||hasMosquito(p)&&mosquitoRate===undefined)&&p.manualPrice==null);
  const unit=p.manualPrice??(requiresReview?0:calculated);
  return {area,perimeter,lines,calculated,unit,total:unit*p.quantity,requiresReview};
 }
@@ -198,7 +206,15 @@ export function validatePosition(p:Position):string[] {
 }
 
 export const reviewPrice='Proverite mere elementa';
-export const positionReviewLabel=(p?:Position)=>p?.portaRoyal?'Cena po upitu':p&&hasMosquitoMotor(p)?p.drip?'Cena dodatne opreme po upitu':'Cena motora za komarnik po upitu':p?.drip?'Cena okapnice po upitu':reviewPrice;
+/** Items whose rate can be left empty in the price list ("Cena po upitu"). */
+const pendingRateItems=(p:Position)=>[p.drip&&'okapnice',hasMosquitoMotor(p)&&'motora za komarnik',hasMosquito(p)&&mosquitoTypeOf(p)==='american'&&'američkog komarnika'].filter((item):item is string=>Boolean(item));
+export const positionReviewLabel=(p?:Position)=>{
+ if(!p)return reviewPrice;
+ if(p.portaRoyal)return 'Cena po upitu';
+ const items=pendingRateItems(p);
+ return items.length>1?'Cena dodatne opreme po upitu':items.length?`Cena ${items[0]} po upitu`:reviewPrice;
+};
+export const hasPendingRateItem=(p:Position)=>Boolean(p.portaRoyal)||pendingRateItems(p).length>0;
 export function positionPriceLabel(price:ReturnType<typeof positionCost>,p?:Position){return price.requiresReview?positionReviewLabel(p):euro(price.total);}
-export function jobReviewLabel(job:Job,calc:ReturnType<typeof calculate>){return job.positions.some((position,i)=>(position.portaRoyal||position.drip||hasMosquitoMotor(position))&&calc.positions[i].requiresReview)?'Neke stavke čekaju potvrdu cene':reviewPrice;}
+export function jobReviewLabel(job:Job,calc:ReturnType<typeof calculate>){return job.positions.some((position,i)=>hasPendingRateItem(position)&&calc.positions[i].requiresReview)?'Neke stavke čekaju potvrdu cene':reviewPrice;}
 export function jobPriceLabel(job:Job,settings:Settings){const c=calculate(job,settings);return c.hasUnpriced?'Cena za proveru':euro(c.total);}

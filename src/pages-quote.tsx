@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, FileText, Share2 } from 'lucide-react';
 import { assignedMeasurement, canEditJob, canEditPrices, useStore } from './store';
-import { calculate, euro, manualBaseForUnit, validatePosition, jobReviewLabel, positionReviewLabel, positionPriceLabel } from './services/calculation';
+import { calculate, euro, manualBaseForUnit, validatePosition, jobReviewLabel, positionReviewLabel, hasPendingRateItem, positionPriceLabel } from './services/calculation';
 import type { Position } from './models';
 import { openingBoxHeight } from './shutters';
 import { portaDecorName, portaRoyalTypes } from './porta-royal';
@@ -53,7 +53,7 @@ function QuotePositionPrice({position, price, onChange, toBase}: {
    <button type="button" className="quote-price-auto" title={price.requiresReview?positionReviewLabel(position):`Automatska cena ${euro(price.calculated)} po komadu`}
     aria-label={`Auto za ${position.name}`} onClick={()=>{setDraft(null);if(manual)onChange(null);}}>Auto</button>
   </div>
-  {price.requiresReview&&(position.portaRoyal||position.drip||position.mosquitoMotor)&&<small>{positionReviewLabel(position)}</small>}
+  {price.requiresReview&&hasPendingRateItem(position)&&<small>{positionReviewLabel(position)}</small>}
   {position.quantity>1&&!price.requiresReview&&<strong className="quote-line-total">Ukupno {euro(price.total)}</strong>}
  </div>;
 }

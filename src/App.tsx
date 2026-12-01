@@ -21,6 +21,7 @@ import { OfflineJobTransferPage } from './components/OfflineJobTransfer';
 import { offlineJobTransferPath } from './services/offline-job-transfer';
 import type { ReactNode } from 'react';
 import { SalonApp } from './pages-salon';
+import { matchesTextSearch } from './services/text-search';
 
 export default function App(){
  const {jobs,settings,addJob,storageError,retrySave,teamMember,teamConflict,teamPricingError}=useStore(),navigate=useNavigate(),location=useLocation();
@@ -60,7 +61,7 @@ export default function App(){
    <Route path="*" element={<Empty title="Stranica nije pronađena" action={<Link to="/" className="field-button field-button-yellow">Vrati se na početnu</Link>}/>}/>
   </Routes>
   {draft&&<NewJobDialog onClose={()=>setDraft(null)} onCreate={name=>{const job={...draft.job,customer:{...draft.job.customer,name},createdAt:new Date().toISOString()};const choice=draft.choice;addJob(job);setDraft(null);navigate(choice?catalogChoicePath(job.id,choice):`/posao/${job.id}/dodaj`);}}/>}
-  {searchOpen&&<Modal title="Pronađite posao" onClose={()=>setSearchOpen(false)}><label className="search-field"><Search size={18}/><input autoFocus aria-label="Pretraži sve poslove" placeholder="Kupac, adresa ili broj posla…" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="search-results">{jobs.filter(j=>`${j.id} ${j.customer.name} ${j.customer.address}`.toLowerCase().includes(search.toLowerCase())).map(j=><button key={j.id} onClick={()=>{navigate(`/posao/${j.id}`);setSearchOpen(false);}}><FolderOpen size={20}/><span><strong>{j.customer.name}</strong><small>{j.id} · {j.customer.address}</small></span><ArrowRight size={17}/></button>)}</div></Modal>}
+  {searchOpen&&<Modal title="Pronađite posao" onClose={()=>setSearchOpen(false)}><label className="search-field"><Search size={18}/><input autoFocus aria-label="Pretraži sve poslove" placeholder="Kupac, adresa ili broj posla…" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="search-results">{jobs.filter(j=>matchesTextSearch(search,j.id,j.customer.name,j.customer.address)).map(j=><button key={j.id} onClick={()=>{navigate(`/posao/${j.id}`);setSearchOpen(false);}}><FolderOpen size={20}/><span><strong>{j.customer.name}</strong><small>{j.id} · {j.customer.address}</small></span><ArrowRight size={17}/></button>)}</div></Modal>}
   {notifications&&<Modal title="Obaveštenja" onClose={()=>setNotifications(false)}><Empty title="Nema obaveštenja"/></Modal>}
  </AppShell>;
 }

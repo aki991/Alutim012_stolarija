@@ -5,8 +5,9 @@ import { BriefcaseBusiness, ChevronRight, Copy, FileText, LayoutGrid, MoreVertic
 import { assignedMeasurement, awaitingMeasurements, canEditJob, listLocalJobs, useStore } from './store';
 import { isActiveJob, jobStatuses, type Status, type Job, type Package, type Settings } from './models';
 import { useNavigation } from './navigation';
-import { canFinishMeasurement, hasCompletionDeadline } from './services/job-progress';
+import { canFinishMeasurement, countWord, hasCompletionDeadline, unassignedMeasurementText } from './services/job-progress';
 import { JobStatus } from './components/JobStatus';
+import { matchesTextSearch } from './services/text-search';
 import { Empty, Modal } from './components/UI';
 import { ModuleHeader } from './components/ModuleHeader';
 import { catalog } from './catalog';
@@ -35,6 +36,10 @@ export function catalogChoicePath(jobId:string,choice:CatalogChoice){
  return choice.template===undefined?path:`${path}?template=${choice.template}`;
 }
 
+function positionSummary(job:Job){
+ const positions=job.positions.length,pieces=job.positions.reduce((n,p)=>n+p.quantity,0);
+ return `${positions} ${countWord(positions,'pozicija','pozicije','pozicija')} · ${pieces} ${countWord(pieces,'element','elementa','elemenata')}`;
+}
 export function Jobs({onNew,offers=false}:{onNew:()=>void;offers?:boolean}){
  const state=useStore(),{jobs,settings,deleteJob,duplicateJob,updateJob,teamMember}=state,navigate=useNavigate(),[params,setParams]=useSearchParams();
  const {offline}=useOfflineWork();
@@ -48,7 +53,7 @@ export function Jobs({onNew,offers=false}:{onNew:()=>void;offers?:boolean}){
  }
  function toggleStatus(status:Status){setStatusFilters(selectedFilters.includes(status)?selectedFilters.filter(value=>value!==status):[...selectedFilters,status]);}
  const matches=(job:Job)=>(offers?job.status==='Ponuda'||job.status==='Poslati ponudu':!selectedFilters.length||selectedFilters.includes(job.status))
-  &&`${job.customer.name} ${job.customer.address} ${job.id}`.toLowerCase().includes(search.toLowerCase());
+  &&matchesTextSearch(search,job.customer.name,job.customer.address,job.id);
  const localJobs=teamMember&&!offers?unsentLocalJobs(listLocalJobs(),jobs):[];
  const filtered=jobs.filter(job=>matches(job)&&!(teamMember&&state.teamAssignments[job.id]===teamMember.id&&isUnfinishedLocalTransfer(job,localJobs)));
  const deviceJobs=localJobs.filter(matches);
@@ -69,7 +74,7 @@ export function Jobs({onNew,offers=false}:{onNew:()=>void;offers?:boolean}){
     {filtered.map(job=>{
     const waiting=awaitingMeasurements(state,job),editable=canEditJob(state,job);
     const assigned=assignedMeasurement(state,job),date=job.status==='Merenje'?scheduledMeasurementDate(job,assigned,today):job.measuredOn||job.date;
-    return <article className="job-card" key={job.id}><div className="job-card-open"><Link to={`/posao/${job.id}`} className="job-card-sketch">{!waiting&&job.positions[0]?<Drawing position={job.positions[0]} compact/>:<BriefcaseBusiness/>}</Link><Link to={`/posao/${job.id}${offers?'/ponuda':''}`} className="job-card-info"><h2>{job.customer.name}</h2><p>{waiting?'Čeka završetak merenja':`${job.positions.length} ${job.positions.length===1?'pozicija':'pozicije'} · ${job.positions.reduce((n,p)=>n+p.quantity,0)} elemenata`}</p><p className="job-card-assignee">{state.teamAssignments[job.id]?`Merenje: ${job.technician||'Zadužena osoba'}`:teamMember?'Merenje nije dodeljeno':`Merenje: ${job.technician||'Nije navedeno'}`}</p><JobAssignmentInfo job={job} compact/>{(job.completionDeadline||job.installedOn||job.completedOn||job.status==='Ponuda')&&<p className="job-card-progress">{job.installedOn?`Ugrađeno: ${formatMeasurementDate(job.installedOn)}`:job.completedOn?`Završeno: ${formatMeasurementDate(job.completedOn)}`:job.completionDeadline?`Rok: ${formatMeasurementDate(job.completionDeadline)}`:'Izaberite rok završetka u poslu'}</p>}</Link><span className="job-card-status"><JobStatus value={job.status} name={job.customer.name} locked={!editable||assigned} measurementReady={canFinishMeasurement(job)} offerReady={hasCompletionDeadline(job)} onChange={status=>{updateJob(job.id,{status});useStore.getState().retrySave();}}/></span><span className="job-card-value">{!waiting&&settings.showPrices!==false&&<strong>{jobPriceLabel(job,settings)}</strong>}<small>{date?<>{assigned&&'Merenje · '}<time dateTime={date}>{formatMeasurementDate(date)}</time></>:'Datum nije naveden'}</small></span><Link to={`/posao/${job.id}`} aria-label={`Otvori ${job.customer.name}`}><ChevronRight className="job-card-arrow"/></Link>
+    return <article className="job-card" key={job.id}><div className="job-card-open"><Link to={`/posao/${job.id}`} className="job-card-sketch">{!waiting&&job.positions[0]?<Drawing position={job.positions[0]} compact/>:<BriefcaseBusiness/>}</Link><Link to={`/posao/${job.id}${offers?'/ponuda':''}`} className="job-card-info"><h2>{job.customer.name}</h2><p>{waiting?'Čeka završetak merenja':positionSummary(job)}</p>{(()=>{const assignee=state.teamAssignments[job.id]?`Merenje: ${job.technician||'Zadužena osoba'}`:teamMember?unassignedMeasurementText(job):`Merenje: ${job.technician||'Nije navedeno'}`;return assignee&&<p className="job-card-assignee">{assignee}</p>;})()}<JobAssignmentInfo job={job} compact/>{(job.completionDeadline||job.installedOn||job.completedOn||job.status==='Ponuda')&&<p className="job-card-progress">{job.installedOn?`Ugrađeno: ${formatMeasurementDate(job.installedOn)}`:job.completedOn?`Završeno: ${formatMeasurementDate(job.completedOn)}`:job.completionDeadline?`Rok: ${formatMeasurementDate(job.completionDeadline)}`:'Izaberite rok završetka u poslu'}</p>}</Link><span className="job-card-status"><JobStatus value={job.status} name={job.customer.name} locked={!editable||assigned} measurementReady={canFinishMeasurement(job)} offerReady={hasCompletionDeadline(job)} onChange={status=>{updateJob(job.id,{status});useStore.getState().retrySave();}}/></span><span className="job-card-value">{!waiting&&settings.showPrices!==false&&<strong>{jobPriceLabel(job,settings)}</strong>}<small>{date?<>{assigned&&'Merenje · '}<time dateTime={date}>{formatMeasurementDate(date)}</time></>:'Datum nije naveden'}</small></span><Link to={`/posao/${job.id}`} aria-label={`Otvori ${job.customer.name}`}><ChevronRight className="job-card-arrow"/></Link>
     </div>{editable&&<details className="job-card-menu"><summary className="field-icon-button" aria-label={`Meni posla ${job.customer.name}`}><MoreVertical/></summary><div>{!waiting&&<button aria-label={`Dupliraj ${job.customer.name}`} onClick={()=>navigate(`/posao/${duplicateJob(job.id)}`)}><Copy/>Dupliraj</button>}{teamMember?.role!=='worker'&&<button aria-label={`Obriši ${job.customer.name}`} onClick={e=>{setDeleting(job);e.currentTarget.closest('details')?.removeAttribute('open');}}><Trash2/>Obriši</button>}</div></details>}
    </article>;})}</div>
    {!filtered.length&&!deviceJobs.length&&<Empty title={offers?'Nema ponuda za ovaj izbor':'Nema poslova za ovaj izbor'} action={<button className="field-button field-button-yellow" onClick={onNew}><Plus/>Novi posao</button>}/>}

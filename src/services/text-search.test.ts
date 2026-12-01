@@ -14,3 +14,15 @@ describe('Pretraga cenovnika',()=>{
   expect(matchesTextSearch('motor komarnik','Posebni sistemi','Motorni pogon')).toBe(false);
  });
 });
+
+describe('Pretraga poslova',()=>{
+ it('nalazi kupca bez kvačica i sa dj ili d umesto đ',()=>{
+  expect(matchesTextSearch('petrovic','AT-2026-012','Porodica Petrović','Vojvođanska 24, Pančevo')).toBe(true);
+  expect(matchesTextSearch('PETROVIĆ pancevo','AT-2026-012','Porodica Petrović','Vojvođanska 24, Pančevo')).toBe(true);
+  expect(matchesTextSearch('djuric','Saša Đurić')).toBe(true);
+  expect(matchesTextSearch('duric','Saša Đurić')).toBe(true);
+  expect(matchesTextSearch('Đurić','Sasa Djuric')).toBe(true);
+  expect(matchesTextSearch('at-2026-012','AT-2026-012','Petrović')).toBe(true);
+  expect(matchesTextSearch('jovanovic','Porodica Petrović')).toBe(false);
+ });
+});

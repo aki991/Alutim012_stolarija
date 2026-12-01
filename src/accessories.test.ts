@@ -28,7 +28,7 @@ describe('Mere dodatne opreme',()=>{
   const p={...makePosition(),mosquito:true,sill:true,drip:true,
    accessoryDimensions:{mosquito:{width:1000,height:1200},sill:{width:1800,height:250},drip:{width:1700,height:80}}};
   const priced=positionCost(p,{...defaults,prices:{...defaults.prices,drip:12}});
-  expect(priced.lines.find(line=>line.name==='Komarnik')?.amount).toBeCloseTo(31.2);
+  expect(priced.lines.find(line=>line.name==='Komarnik rolo')?.amount).toBeCloseTo(31.2);
   expect(priced.lines.find(line=>line.name==='Klupica')?.amount).toBeCloseTo(28.8);
   expect(priced.lines.find(line=>line.name==='Okapnica')?.amount).toBeCloseTo(20.4);
   expect(priced.requiresReview).toBe(false);

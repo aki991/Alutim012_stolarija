@@ -349,3 +349,19 @@ export function alignLine(g:Geometry,id:string,axis:'horizontal'|'vertical',fixe
  const[sa,sb]=ends(solved,solved.edges.find(edge=>edge.id===id)!);if(axis==='horizontal'?sa.y!==sb.y:sa.x!==sb.x)throw Error(lockMessage);
  const errors=validateGeometry(solved,isClosed(g));if(errors.length)throw Error(errors[0]);return solved;
 }
+
+/**
+ * Mirror a sketch left to right inside its own bounds; ids, locks and arcs stay valid, opening sides swap.
+ * Edge and bar directions are reversed as well, so the contour keeps its winding and every field keeps its id.
+ */
+export function mirrorGeometry(g:Geometry):Geometry{
+ if(!g.points.length)return structuredClone(g);
+ const b=bounds(g),axis=2*b.x+b.width;
+ const flip=<T extends Point>(p:T):T=>({...p,x:axis-p.x});
+ return {...g,
+  points:g.points.map(flip),
+  edges:[...g.edges].reverse().map(e=>({...e,from:e.to,to:e.from,...(e.via?{via:flip(e.via)}:{}),...(e.axisLock?{axisLock:{...e.axisLock,coordinate:e.axisLock.axis==='vertical'?axis-e.axisLock.coordinate:e.axisLock.coordinate}}:{})})),
+  bars:g.bars.map(bar=>({...bar,a:flip(bar.b),b:flip(bar.a)})),
+  ...(g.openings?{openings:g.openings.map(mark=>mark.side==='left'?{...mark,side:'right' as const}:mark.side==='right'?{...mark,side:'left' as const}:mark)}:{}),
+ };
+}

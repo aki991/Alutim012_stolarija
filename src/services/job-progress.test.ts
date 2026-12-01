@@ -47,3 +47,18 @@ describe('Evidencija posla',()=>{
   expect(isJobDate('2026-02-29')).toBe(false);
  });
 });
+
+describe('tekst na kartici posla',()=>{
+ it('množina pozicija i elemenata',async()=>{
+  const { countWord }=await import('./job-progress');
+  const word=(n:number)=>`${n} ${countWord(n,'element','elementa','elemenata')}`;
+  expect([1,2,4,5,11,12,14,21,22,25,101,112].map(word)).toEqual(['1 element','2 elementa','4 elementa','5 elemenata','11 elemenata','12 elemenata','14 elemenata','21 element','22 elementa','25 elemenata','101 element','112 elemenata']);
+  expect([1,3,5].map(n=>countWord(n,'pozicija','pozicije','pozicija'))).toEqual(['pozicija','pozicije','pozicija']);
+ });
+ it('posle merenja ne piše da merenje nije dodeljeno',async()=>{
+  const { unassignedMeasurementText }=await import('./job-progress');
+  expect(unassignedMeasurementText({status:'Merenje'})).toBe('Merenje nije dodeljeno');
+  expect(unassignedMeasurementText({status:'Prihvaćeno',measuredOn:'2026-11-26'})).toBe('Merenje završeno');
+  expect(unassignedMeasurementText({status:'Ponuda'})).toBe('');
+ });
+});

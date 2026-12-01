@@ -47,7 +47,7 @@ Telefon, email, adresa, objekat i majstor nisu uslov za početak. Naknadno su do
 
 Prozori i vrata imaju opcije **Levo + kip** i **Desno + kip**, kao i obično zaokretanje, samo kip i fiksno polje. U brzom izboru prozora i vrata glavno krilo počinje sa opcijom **Levo + kip**. U katalogu model počinje sa otvaranjem iz izabranog šablona. Menjanje broja i otvaranja krila čuva ukupne mere.
 
-U kataloškim rasporedima mogu se podesiti ukupne mere, visine redova, širine, otvaranje i ispuna pojedinačnih polja. Opcija **Nacrtaj** pokriva dodatne oblike, a opcija **Kombinacija** ima odvojene mere za prozor i balkonska vrata. Vrh isprekidanih linija označava stranu ručke kod bočno otvarajućeg krila, u pogledu iznutra. Ugaoni sistemi imaju razvijeni prikaz sa označenim spojem i dužinama oba kraka u specifikaciji.
+U kataloškim rasporedima mogu se podesiti ukupne mere, visine redova, širine, otvaranje i ispuna pojedinačnih polja. Opcija **Nacrtaj** pokriva dodatne oblike, a opcija **Kombinacija** ima odvojene mere za prozor i balkonska vrata. Vrh isprekidanih linija označava stranu ručke kod bočno otvarajućeg krila, u izabranom pogledu na crtež. Podrazumevan je pogled spolja. Izbor pogleda **Iznutra** okreće crtež u ogledalu: krila, polja, bočna fiksna polja, strana prozora u kombinaciji, glavno krilo i nacrtani oblici zamene levu i desnu stranu. Strana kanapa, trake i motora roletne uvek se navodi gledano iznutra i ne menja se. Ugaoni sistemi imaju razvijeni prikaz sa označenim spojem i dužinama oba kraka u specifikaciji.
 
 Katalog sadrži terenske šablone i varijante rasporeda izvedene iz proizvođačkih tipologija. Svaku konkretnu meru, profil, okov i izvodljivost potvrđuje kancelarija. Elipsasti obris je na skici aproksimiran kružnim lukovima. Kataloške kartice prikazuju okvirnu cenu za početne mere, a konfigurator je ažurira pri izmeni.
 
@@ -288,7 +288,7 @@ Kod roletne bez motora pogon može biti **kanap** ili **traka**, sa levom ili de
 
 U Dodatnoj opremi su Roletna, Komarnik, Klupica i Okapnica. Uključivanje komarnika otvara širinu i visinu: automatski se koristi širina elementa − 50 mm i visina rama − 10 mm. Automatske mere prate promenu elementa; svaka ručno uneta mera ostaje fiksna dok se ne izabere **Vrati automatske mere**. Klupica i okapnica imaju zasebnu dužinu, početno jednaku širini elementa, i opcionu dubinu. Izbori i mere se čuvaju uz poziciju i ulaze u ponudu i specifikaciju.
 
-Obračun komarnika koristi njegovu površinu, a klupice i okapnice njihovu dužinu. Šef unosi **Okapnica (€/m)** u Cenovniku; bez unete stope ili ručne cene pozicija prikazuje **Cena okapnice po upitu**. Nova proizvoljna cena se ne podrazumeva. Dubina se evidentira za izradu. Za ove podatke dodataka nije potrebna migracija baze.
+Obračun komarnika koristi njegovu površinu, a klupice i okapnice njihovu dužinu. Komarnik ima tip **Rolo**, **Plise**, **Fiksni** ili **Američki**; postojeći komarnici bez tipa su rolo. Rolo koristi stopu **Komarnik rolo** (ranije **Komarnik**), plise počinje sa 30 €/m², fiksni sa 17,5 €/m², a američki nema početnu cenu i prikazuje cenu po upitu dok se stopa ne unese. Rolo, plise i fiksni komarnik i roletna obračunavaju se najmanje kao 1 m² po komadu; američki po stvarnoj kvadraturi. Šef unosi **Okapnica (€/m)** u Cenovniku; bez unete stope ili ručne cene pozicija prikazuje **Cena okapnice po upitu**. Nova proizvoljna cena se ne podrazumeva. Dubina se evidentira za izradu. Za ove podatke dodataka nije potrebna migracija baze.
 
 
 ## Pretraga cenovnika i više statusa

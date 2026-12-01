@@ -21,10 +21,13 @@ const groups:{title:string;note?:string;keys:[keyof Prices,string,string][]}[]=[
  {title:'Ispune i posebni oblici',keys:priceFields('panel','louvres','bendPVC','bendALU','shapedInfill')},
  {title:'Okovi',note:'Početne cene okova za vrata su demonstracione.',keys:[['hardware','Standardni okov za prozore','€/krilo'],['secureHardware','Sigurnosni okov za prozore','€/krilo'],...priceFields('doorHardware','secureDoorHardware','tiltHardware','slideHardware','foldHardware','pivotHardware','specialHardware')]},
  {title:'Posebni sistemi i pogoni',keys:priceFields('liftSlide','tiltSlide','retractSlide','multiTrack','pocket','motor','automaticDoor','revolvingDoor','garageMechanism','certifiedDoor')},
- {title:'Dodaci',keys:[['shutter','Roletna','€/m²'],['mosquito','Komarnik','€/m²'],['mosquitoMotor','Motor za komarnik','€/kom.'],['sill','Klupica','€/m'],['drip','Okapnica','€/m']]},
+ {title:'Dodaci',note:'Roletna i rolo, plise i fiksni komarnik obračunavaju se najmanje kao 1 m² po komadu. Američki komarnik se obračunava po stvarnoj kvadraturi.',keys:[['shutter','Roletna','€/m²'],['mosquito','Komarnik rolo','€/m²'],['mosquitoPleated','Komarnik plise','€/m²'],['mosquitoFixed','Komarnik fiksni','€/m²'],['mosquitoAmerican','Komarnik američki','€/m²'],['mosquitoMotor','Motor za komarnik','€/kom.'],['sill','Klupica','€/m'],['drip','Okapnica','€/m']]},
  {title:'Usluge',keys:[['installation','Montaža','€/m obima'],['removal','Demontaža','€/m obima'],['transport','Podrazumevani transport','€'],...priceFields('service')]},
 ];
 
+type OptionalRate='drip'|'mosquitoMotor'|'mosquitoAmerican';
+const optionalRates:readonly (keyof Prices)[]=['drip','mosquitoMotor','mosquitoAmerican'];
+const isOptionalRate=(key:keyof Prices):key is OptionalRate=>optionalRates.includes(key);
 const rate = (value:string) => Math.max(0,Math.min(100000,Number(value)));
 const vatModes:Record<Settings['vatMode'],string>={
  exclusive:'Cene bez PDV-a · porez se dodaje',
@@ -71,7 +74,7 @@ export function PricingSettings({section}:{section:'cenovnik'|'pdv'}){
   }finally{setBusy(false);}
  }
 
- function setOptionalRate(key:ShutterRate|'drip'|'mosquitoMotor',value:string){
+ function setOptionalRate(key:ShutterRate|OptionalRate,value:string){
   const prices={...values.prices};
   if(value==='')delete prices[key];
   else prices[key]=rate(value);
@@ -99,10 +102,10 @@ export function PricingSettings({section}:{section:'cenovnik'|'pdv'}){
    {visibleGroups.map(group=><section className="price-settings-group" key={group.title}>
     <h2>{group.title}</h2>{group.note&&<p className="settings-note">{group.note}</p>}
     <div className="settings-fields">{group.keys.map(([key,name,unit])=>{
-     const label=`${name} (${unit})`,optional=key==='drip'||key==='mosquitoMotor';
+     const label=`${name} (${unit})`,optional=isOptionalRate(key);
      const value=values.prices[key]??(optional?undefined:defaults.prices[key]??0);
      return editable?<Field key={key} label={label}>
-      <span className="price-input">{optional?<input aria-label={label} type="number" inputMode="decimal" min={0} max={100000} step="0.01" disabled={busy} value={value??''} placeholder="Cena po upitu" onChange={event=>{if(!event.target.validity.badInput&&(key==='drip'||key==='mosquitoMotor'))setOptionalRate(key,event.target.value);}}/>:<NumberInput clearToZero aria-label={label} inputMode="decimal" min={0} max={100000} step="0.01"
+      <span className="price-input">{optional?<input aria-label={label} type="number" inputMode="decimal" min={0} max={100000} step="0.01" disabled={busy} value={value??''} placeholder="Cena po upitu" onChange={event=>{if(!event.target.validity.badInput&&isOptionalRate(key))setOptionalRate(key,event.target.value);}}/>:<NumberInput clearToZero aria-label={label} inputMode="decimal" min={0} max={100000} step="0.01"
        disabled={busy} value={value??0} onChange={event=>change({prices:{...values.prices,[key]:rate(event.target.value)}})}/>}<span>{unit}</span></span>
      </Field>:<PriceDisplay key={key} label={label} value={value??'Cena po upitu'}/>;
     })}</div>

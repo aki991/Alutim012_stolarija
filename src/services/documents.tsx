@@ -2,7 +2,7 @@ import { doorBottomLabel } from '../door-bottom';
 import { combinationParts, mainLeafText } from '../combination';
 import { elementView, viewLabels, viewSpecification } from '../view-orientation';
 import { formatMeasurementDate } from './measurement-schedule';
-import { accessories, accessorySize, hasMosquitoMotor } from '../accessories';
+import { accessories, accessorySize, hasMosquitoMotor, mosquitoLabel } from '../accessories';
 import { panelLabels, type PanelSide } from '../fixed-panels';
 import { customOpeningLabel, openingRegions } from '../custom/openings';
 import { customKindLabel, customInfillOf } from '../models';
@@ -68,12 +68,13 @@ export async function makeDocument(job:Job,settings:Settings,kind:'kupac'|'kance
    text(`${spec.frame} · ${portaFills[door.fill]}`,9,false,88,104);
    if(door.wall)text(`Debljina zida ${fmt(door.wall)} mm`,9,false,88,104);
   }
-  const extras=[p.mosquito?'komarnik':'',p.sill?'klupica':'',p.drip?'okapnica':'',p.installation?'montaža':'',p.removal?'demontaža':''].filter(Boolean).join(', ');
+  const extras=[p.mosquito?mosquitoLabel(p).toLowerCase():'',p.sill?'klupica':'',p.drip?'okapnica':'',p.installation?'montaža':'',p.removal?'demontaža':''].filter(Boolean).join(', ');
+  if(p.category==='Komarnici')text(`Tip: ${mosquitoLabel(p).toLowerCase()}`,9,false,88,104);
   if(extras)text(`Uključeno: ${extras}`,8,false,88,104);
   if(showPrices){if(price.requiresReview)text(positionReviewLabel(p),10,true,88,104);else{text(`${p.manualPrice!==null?'Ručno / kom':'Jedinično'}: ${unitEuro(shown(price.unit))}`,9,false,88,104);text(`Ukupno: ${euro(shown(price.total))}`,10,true,88,104);}}y=Math.max(y,start+58);
   for(const {key,label} of accessories.filter(({key})=>p[key])){
    const size=accessorySize(p,key);
-   text(key==='mosquito'?`${label}: ${fmt(size.width)} × ${fmt(size.height!)} mm`:`${label}: dužina ${fmt(size.width)} mm${size.height!==undefined?` · dubina ${fmt(size.height)} mm`:''}`,9);
+   text(key==='mosquito'?`${mosquitoLabel(p)}: ${fmt(size.width)} × ${fmt(size.height!)} mm`:`${label}: dužina ${fmt(size.width)} mm${size.height!==undefined?` · dubina ${fmt(size.height)} mm`:''}`,9);
   }
   if(hasMosquitoMotor(p))text('Komarnik: sa motorom',9);
   const bottomLabel=doorBottomLabel(p);

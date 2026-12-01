@@ -48,7 +48,7 @@ for(const width of [390,1366])test(`Mere komarnika, klupice i okapnice ostaju u 
   const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Preuzmi PDF'}).click();
   const path=testInfo.outputPath(title==='Ponuda za kupca'?'dodaci-ponuda.pdf':'dodaci-specifikacija.pdf');
   await (await downloading).saveAs(path);const text=await pdfText(page,path);
-  expect(text).toContain('Komarnik: 1800 × 1400 mm');
+  expect(text).toContain('Komarnik rolo: 1800 × 1400 mm');
   expect(text).toContain('Komarnik: sa motorom');
   expect(text).toContain('Klupica: dužina 2000 mm');expect(text).toContain('dubina 250 mm');
   expect(text).toContain('Okapnica: dužina 1950 mm');expect(text).toContain('dubina 80 mm');

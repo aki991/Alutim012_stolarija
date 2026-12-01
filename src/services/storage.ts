@@ -1,5 +1,5 @@
 import { isSiteCosts } from './site-costs';
-import { isAccessoryDimensions } from '../accessories';
+import { isAccessoryDimensions, isMosquitoType } from '../accessories';
 import { isGeometry } from '../custom/geometry';
 import { isModelLayout } from '../model-layout';
 import { supplementRates } from './pricing-rates';
@@ -22,7 +22,7 @@ function parseSettings(settings:unknown):Settings{
  const priceKeys=['PVC','ALU','Dvoslojno','Troslojno','Sigurnosno','hardware','secureHardware','shutter','mosquito','sill','installation','removal','transport'];
  if(!priceKeys.every(k=>number((settings.prices as Record<string,unknown>)[k])))return fail();
  if(settings.prices.marginPercent!==undefined&&!number(settings.prices.marginPercent))return fail();
- const optionalRates=['drip','mosquitoMotor',...Object.keys(supplementRates),...Object.values(shutterTypes).map(type=>type.rate)];
+ const optionalRates=['drip','mosquitoMotor','mosquitoPleated','mosquitoFixed','mosquitoAmerican',...Object.keys(supplementRates),...Object.values(shutterTypes).map(type=>type.rate)];
  if(optionalRates.some(key=>Object.hasOwn(settings.prices as object,key)&&!number((settings.prices as Record<string,unknown>)[key])))return fail();
  if(settings.elementDefaults!==undefined){const d=settings.elementDefaults;if(!record(d)||!strings(d,['profile','color'])||!['PVC','ALU'].includes(String(d.material))||!['Dvoslojno','Troslojno','Sigurnosno'].includes(String(d.glass))||!['Standardni','Sigurnosni'].includes(String(d.hardware)))return fail();}
  if(settings.documentDefaults!==undefined&&(!record(settings.documentDefaults)||!strings(settings.documentDefaults,['validity','delivery','payment'])))return fail();
@@ -36,6 +36,7 @@ export function parseStoredPosition(p:unknown):Position{
    if(p.mainLeaf!==undefined&&p.mainLeaf!=='left'&&p.mainLeaf!=='right')return fail();
    if(p.doorBottom!==undefined&&p.doorBottom!=='alu24'&&p.doorBottom!=='frame'&&p.doorBottom!=='none')return fail();
    if(p.mosquitoMotor!==undefined&&typeof p.mosquitoMotor!=='boolean')return fail();
+   if(p.mosquitoType!==undefined&&!isMosquitoType(p.mosquitoType))return fail();
    if(p.drip!==undefined&&typeof p.drip!=='boolean')return fail();
    if(p.accessoryDimensions!==undefined&&!isAccessoryDimensions(p.accessoryDimensions))return fail();
    if(p.portaRoyal!==undefined||p.category==='Sobna vrata'||p.elementType==='sobna-vrata'){

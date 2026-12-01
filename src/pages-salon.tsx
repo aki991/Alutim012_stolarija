@@ -9,6 +9,7 @@ import { AccountPage } from './pages-team';
 import { catalog, makePosition } from './catalog';
 import { portaConfiguration, portaDefaultSelection, portaPositionName, portaRoyalSeries, portaStartingSize, portaVariant, type PortaSelection } from './porta-royal';
 import { acceptTeamJob, jobFromSettings, useStore } from './store';
+import { matchesTextSearch } from './services/text-search';
 import { createSalonRequest, fetchTeamAssignees, type TeamMember } from './services/team-api';
 import type { Job, Position } from './models';
 import './porta-royal.css';
@@ -51,7 +52,7 @@ function SalonHome(){
 function SalonJobs(){
  const jobs=useStore(s=>s.jobs),member=useStore(s=>s.teamMember);
  const [search,setSearch]=useState('');
- const filtered=jobs.filter(job=>`${job.customer.name} ${job.customer.address} ${job.id}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const filtered=jobs.filter(job=>matchesTextSearch(search,job.customer.name,job.customer.address,job.id));
  return <div className="team-page salon-page"><FieldHeader title="Zahtevi salona" back="/"/>
   <main className="team-content"><div className="salon-heading"><div><h1>{member?.name}</h1><p>Izaberite sobna vrata i pošaljite zahtev za merenje šefu.</p></div><Link className="field-button field-button-yellow" to="/katalog"><Plus/>Novi zahtev</Link></div>
    <label className="jobs-search"><Search/><input aria-label="Pretraži zahteve" placeholder="Kupac ili adresa…" value={search} onChange={e=>setSearch(e.target.value)}/></label>

@@ -28,3 +28,17 @@ export function hasCompletionDeadline(job:Pick<Job,'completionDeadline'|'measure
 export function canChangeJobStatus(job:Job,status:Status,completionDeadline=job.completionDeadline){
  return job.status!=='Ponuda'||status===job.status||hasCompletionDeadline({...job,completionDeadline});
 }
+
+/** Team line for a job nobody was assigned to measure; once measuring is over the assignment no longer matters. */
+export function unassignedMeasurementText(job:Pick<Job,'status'|'measuredOn'>){
+ if(job.status==='Merenje')return 'Merenje nije dodeljeno';
+ return job.measuredOn?'Merenje završeno':'';
+}
+
+/** Serbian count word: 1 element, 2 elementa, 5 elemenata (also 21, 22, 25, while 11–14 take the last form). */
+export function countWord(count:number,one:string,few:string,many:string){
+ const units=Math.abs(count)%10,tens=Math.abs(count)%100;
+ if(units===1&&tens!==11)return one;
+ if(units>=2&&units<=4&&(tens<12||tens>14))return few;
+ return many;
+}

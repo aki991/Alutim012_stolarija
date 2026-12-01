@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import type { Job } from '../models';
 import { canEditJob, useStore } from '../store';
-import { canFinishMeasurement, hasCompletionDeadline } from '../services/job-progress';
+import { canFinishMeasurement, hasCompletionDeadline, unassignedMeasurementText } from '../services/job-progress';
 import { formatMeasurementDate, scheduledMeasurementDate, useBelgradeToday } from '../services/measurement-schedule';
 import { Field } from './UI';
 
@@ -14,7 +14,7 @@ export function JobProgress({job}:{job:Job}){
  const canInstall=editable&&['Prihvaćeno','U izradi','Završeno'].includes(job.status)&&job.positions.length>0;
  const update=(patch:Partial<Job>)=>{state.updateJob(job.id,patch);useStore.getState().retrySave();};
  return <section className="job-progress" aria-label="Evidencija posla">
-  <div className="job-progress-heading"><h2>Evidencija posla</h2><p>{assignedTo?`Merenje dodeljeno: ${job.technician||'Zadužena osoba'}`:state.teamMember?'Merenje nije dodeljeno':`Merenje: ${job.technician||'Nije navedeno'}`}</p></div>
+  <div className="job-progress-heading"><h2>Evidencija posla</h2>{(()=>{const text=assignedTo?`Merenje dodeljeno: ${job.technician||'Zadužena osoba'}`:state.teamMember?unassignedMeasurementText(job):`Merenje: ${job.technician||'Nije navedeno'}`;return text&&<p>{text}</p>;})()}</div>
   <div className="job-progress-dates">
    {!measuring&&(offer||job.completionDeadline)&&<Field label="Rok završetka"><input type="date" required={offer} readOnly={!editable} min={job.measuredOn||undefined} value={job.completionDeadline||''} onChange={e=>update({completionDeadline:e.target.value})}/></Field>}
    <dl>{([['Izmereno',job.measuredOn],['Završeno',job.completedOn],['Ugrađeno',job.installedOn]] as const).map(([label,date])=><div key={label}><dt>{label}</dt><dd>{date?<time dateTime={date}>{formatMeasurementDate(date)}</time>:'Nije zabeleženo'}</dd></div>)}</dl>
